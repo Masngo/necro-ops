@@ -1,0 +1,6 @@
+{
+  "name": "Verify Kiro Artifacts Tracked",
+  "trigger": "onFileSave",
+  "pattern": ".kiro/**/*",
+  "command": "git check-ignore -v .kiro || echo '.kiro is not ignored'"
+}

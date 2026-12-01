@@ -1,0 +1,14 @@
+# Dependencies & build artifacts
+node_modules/
+dist/
+build/
+.next/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.local
+
+# IMPORTANT: Do NOT ignore .kiro/ (required for Kiroween 2026 judging)
+!.kiro/
+!.kiro/**
