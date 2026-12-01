@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NECRO-OPS — Legacy Code Resurrection</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --panel: #111622;
+      --border: #253047;
+      --text: #e6edf3;
+      --muted: #8b9bb4;
+      --accent: #38f2af;
+      --warn: #ff5c77;
+    }
+    body {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem;
+    }
+    .container { max-width: 1000px; margin: 0 auto; }
+    h1 { color: var(--accent); margin-bottom: 0.25rem; }
+    .subtitle { color: var(--muted); margin-bottom: 1.5rem; }
+    button {
+      background: var(--accent);
+      color: #06100c;
+      border: none;
+      padding: 0.75rem 1.25rem;
+      font-weight: 700;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-bottom: 1.5rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+    }
+    pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.85rem;
+      color: #cfe8ff;
+      margin: 0;
+    }
+    .badge-warn { color: var(--warn); font-weight: 700; }
+    .badge-ok { color: var(--accent); font-weight: 700; }
+    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>NECRO-OPS</h1>
+    <p class="subtitle">Resurrecting dead codebases with extracted business rules and property-based parity checks.</p>
+    <button id="summonBtn" onclick="runResurrection()">Summon Sample Corpse (Perl Billing)</button>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Legacy Source (invoice.pl)</h3>
+        <pre id="legacyCode">sub calculate_total {
+  my ($subtotal_cents, $discount_pct) = @_;
+  return 0 if $subtotal_cents &lt;= 0;
+  $discount_pct = 0 if !$discount_pct || $discount_pct &lt; 0;
+  $discount_pct = 50 if $discount_pct &gt; 50;
+  my $discount_cents = int(($subtotal_cents * $discount_pct) / 100);
+  return $subtotal_cents - $discount_cents;
+}</pre>
+      </div>
+      <div class="card">
+        <h3>Resurrected Modern Code (Python)</h3>
+        <pre id="modernCode">Click "Summon Sample Corpse" to resurrect and verify.</pre>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top: 1rem;">
+      <h3>Property-Based Test &amp; Rule Report</h3>
+      <pre id="reportOut">Waiting for run...</pre>
+    </div>
+  </div>
+
+  <script>
+    async function runResurrection() {
+      const reportEl = document.getElementById("reportOut");
+      const modernEl = document.getElementById("modernCode");
+      reportEl.textContent = "Running resurrection engine and property-based tests...";
+
+      const legacyCode = document.getElementById("legacyCode").textContent;
+      try {
+        const res = await fetch("http://localhost:8000/resurrect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            legacy_code: legacyCode,
+            sample_name: "legacy-perl-billing/invoice.pl"
+          })
+        });
+        const data = await res.json();
+        modernEl.textContent = data.modern_code;
+        reportEl.textContent = JSON.stringify({
+          extracted_rules: data.extracted_rules,
+          pbt_report: data.pbt_report
+        }, null, 2);
+      } catch (err) {
+        reportEl.textContent = "Could not reach http://localhost:8000/resurrect. Start the FastAPI backend first.";
+      }
+    }
+  </script>
+</body>
+</html>
