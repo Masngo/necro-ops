@@ -1,113 +1,163 @@
 import random
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Any, Dict, List
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-app = FastAPI(title="NECRO-OPS Resurrection Engine")
+app = FastAPI(title="NECRO-OPS Resurrection Engine", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 
 class ResurrectRequest(BaseModel):
-    legacy_code: str
-    sample_name: str = "legacy-perl-billing/invoice.pl"
+    legacy_code: str = ""
+    subtotal_cents: int = 1999
+    discount_pct: float = 15.0
+    tax_pct: float = 8.25
+    pbt_cases: int = Field(default=250, ge=10, le=5000)
 
 
-def legacy_perl_calculate(subtotal_cents: int, discount_pct: int) -> int:
-    """Simulates the legacy Perl integer-truncated discount logic."""
+def legacy_trunc_total_cents(subtotal_cents: int, discount_pct: float, tax_pct: float) -> int:
     if subtotal_cents <= 0:
         return 0
-    clamped_discount = max(0, min(50, discount_pct))
-    discount_cents = (subtotal_cents * clamped_discount) // 100
-    return subtotal_cents - discount_cents
+    disc = max(0.0, min(100.0, float(discount_pct)))
+    tax = max(0.0, float(tax_pct))
+    discounted = subtotal_cents * (100.0 - disc) / 100.0
+    taxed = discounted * (100.0 + tax) / 100.0
+    return int(taxed)
 
 
-def resurrected_modern_calculate(subtotal_cents: int, discount_pct: int) -> int:
-    """Modernized half-up rounded calculation preserving non-negative bounds."""
+def modern_half_up_total_cents(subtotal_cents: int, discount_pct: float, tax_pct: float) -> int:
     if subtotal_cents <= 0:
         return 0
-    clamped_discount = max(0, min(50, discount_pct))
-    discount_cents = (subtotal_cents * clamped_discount + 50) // 100
-    return max(0, subtotal_cents - discount_cents)
+    disc = max(0.0, min(100.0, float(discount_pct)))
+    tax = max(0.0, float(tax_pct))
+    sub = Decimal(subtotal_cents)
+    disc_factor = (Decimal("100") - Decimal(str(disc))) / Decimal("100")
+    tax_factor = (Decimal("100") + Decimal(str(tax))) / Decimal("100")
+    total = sub * disc_factor * tax_factor
+    return int(total.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
-def run_property_based_tests(trials: int = 200) -> dict:
-    """Runs randomized property-based checks across edge-case inputs."""
-    rng = random.Random(20261201)
-    mismatches = []
-    non_negative_ok = True
+MODERN_PYTHON_TEMPLATE = '''from decimal import Decimal, ROUND_HALF_UP
 
-    edge_cases = [
-        (0, 0),
-        (1, 15),
-        (1999, 15),
-        (10000, 50),
-        (10000, 80),
-        (-500, 10),
-    ]
 
-    test_pairs = edge_cases + [
-        (rng.randint(-100, 50000), rng.randint(-10, 90)) for _ in range(trials)
-    ]
+def calculate_total_cents(
+    subtotal_cents: int,
+    discount_pct: float = 0.0,
+    tax_pct: float = 0.0,
+) -> int:
+    """Modernized invoice total calculator using Decimal half-up rounding."""
+    if subtotal_cents <= 0:
+        return 0
 
-    for subtotal, discount in test_pairs:
-        legacy_val = legacy_perl_calculate(subtotal, discount)
-        modern_val = resurrected_modern_calculate(subtotal, discount)
+    clamped_discount = max(0.0, min(100.0, float(discount_pct)))
+    clamped_tax = max(0.0, float(tax_pct))
 
-        if modern_val < 0:
-            non_negative_ok = False
+    subtotal = Decimal(subtotal_cents)
+    after_discount = subtotal * (Decimal("100") - Decimal(str(clamped_discount))) / Decimal("100")
+    final_total = after_discount * (Decimal("100") + Decimal(str(clamped_tax))) / Decimal("100")
 
-        if legacy_val != modern_val and len(mismatches) < 5:
-            mismatches.append(
-                {
-                    "subtotal_cents": subtotal,
-                    "discount_pct": discount,
-                    "legacy_output_cents": legacy_val,
-                    "modern_output_cents": modern_val,
-                    "delta_cents": modern_val - legacy_val,
-                }
-            )
+    return int(final_total.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+'''
 
+
+@app.get("/")
+def root() -> Dict[str, Any]:
     return {
-        "total_cases_tested": len(test_pairs),
-        "non_negative_invariant_passed": non_negative_ok,
-        "rounding_discrepancies_found": len(mismatches),
-        "sample_counterexamples": mismatches,
+        "service": "necro-ops-engine",
+        "status": "alive",
+        "endpoints": ["/", "/health", "/resurrect", "/docs"],
     }
 
 
 @app.get("/health")
-def health():
-    return {"status": "alive", "service": "necro-ops-engine"}
+def health() -> Dict[str, str]:
+    return {"status": "ok", "service": "necro-ops-engine"}
 
 
 @app.post("/resurrect")
-def resurrect(payload: ResurrectRequest):
-    modern_code = '''def calculate_total_cents(subtotal_cents: int, discount_pct: int) -> int:
-    """Resurrected billing calculator using explicit half-up cent rounding."""
-    if subtotal_cents <= 0:
-        return 0
-    bounded_discount = max(0, min(50, discount_pct))
-    discount_cents = (subtotal_cents * bounded_discount + 50) // 100
-    return max(0, subtotal_cents - discount_cents)
-'''
+def resurrect(req: ResurrectRequest) -> Dict[str, Any]:
+    rng = random.Random(20261204)
+    counterexamples: List[Dict[str, Any]] = []
+    discrepancies = 0
 
-    extracted_rules = [
-        "Non-positive subtotals return 0 cents.",
-        "Discount percentage is clamped between 0% and 50%.",
-        "Legacy code truncated fractional cents via integer division; resurrected code uses half-up rounding.",
+    boundary_cases = [
+        (0, 10.0, 8.0),
+        (-500, 20.0, 5.0),
+        (1999, 15.0, 8.25),
+        (100, 100.0, 10.0),
+        (100, -10.0, -5.0),
     ]
 
-    pbt_report = run_property_based_tests()
+    for sub, disc, tax in boundary_cases:
+        leg = legacy_trunc_total_cents(sub, disc, tax)
+        mod = modern_half_up_total_cents(sub, disc, tax)
+        if leg != mod:
+            discrepancies += 1
+            if len(counterexamples) < 8:
+                counterexamples.append({
+                    "subtotal_cents": sub,
+                    "discount_pct": disc,
+                    "tax_pct": tax,
+                    "legacy_trunc_cents": leg,
+                    "modern_half_up_cents": mod,
+                })
+
+    for _ in range(req.pbt_cases):
+        sub = rng.randint(-200, 50000)
+        disc = round(rng.uniform(-15.0, 115.0), 2)
+        tax = round(rng.uniform(-5.0, 25.0), 2)
+        leg = legacy_trunc_total_cents(sub, disc, tax)
+        mod = modern_half_up_total_cents(sub, disc, tax)
+        if leg != mod:
+            discrepancies += 1
+            if len(counterexamples) < 8:
+                counterexamples.append({
+                    "subtotal_cents": sub,
+                    "discount_pct": disc,
+                    "tax_pct": tax,
+                    "legacy_trunc_cents": leg,
+                    "modern_half_up_cents": mod,
+                })
+
+    sample_modern = modern_half_up_total_cents(
+        req.subtotal_cents, req.discount_pct, req.tax_pct
+    )
+    sample_legacy = legacy_trunc_total_cents(
+        req.subtotal_cents, req.discount_pct, req.tax_pct
+    )
+
+    rules = [
+        "Non-positive subtotals (subtotal_cents <= 0) return 0 cents.",
+        "Discount percentage is clamped to [0.0, 100.0]; negative tax rates clamp to 0.0.",
+        "Legacy int() truncates fractional cents toward zero, whereas resurrected Python uses ROUND_HALF_UP.",
+    ]
+    if req.legacy_code.strip():
+        rules.append(f"Analyzed legacy input ({len(req.legacy_code.splitlines())} lines).")
 
     return {
-        "sample_name": payload.sample_name,
-        "extracted_rules": extracted_rules,
-        "modern_code": modern_code,
-        "pbt_report": pbt_report,
+        "modern_code": MODERN_PYTHON_TEMPLATE,
+        "extracted_rules": rules,
+        "sample_total_cents": sample_modern,
+        "pbt_report": {
+            "total_cases_tested": req.pbt_cases + len(boundary_cases),
+            "rounding_discrepancies_found": discrepancies,
+            "sample_input": {
+                "subtotal_cents": req.subtotal_cents,
+                "discount_pct": req.discount_pct,
+                "tax_pct": req.tax_pct,
+            },
+            "sample_legacy_trunc_cents": sample_legacy,
+            "sample_modern_half_up_cents": sample_modern,
+            "sample_counterexamples": counterexamples,
+        },
     }
