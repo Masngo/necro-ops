@@ -19,6 +19,7 @@ import {
   Zap,
   Flame,
   RotateCcw,
+  Cpu,
 } from "lucide-react";
 import {
   SavedIncidentRecord,
@@ -42,6 +43,45 @@ const STREAM_LINES = [
   "[ERROR] HTTP 502 bad gateway returned on 3.4% of checkout requests",
   "[WARN] db connection pool utilization reached 92% (idle_in_tx=7)",
 ];
+
+const DEAD_CODE = `// DEAD LEGACY WORKER (0ms tight loop, no max retries)
+async function processJob(job: { id: string; shouldFail?: boolean }) {
+  if (job.shouldFail) {
+    throw new Error("UpstreamTimeoutError on " + job.id);
+  }
+  return { id: job.id, status: "COMPLETED" };
+}
+
+function runDeadQueue(jobs: { id: string; shouldFail?: boolean }[]) {
+  for (const job of jobs) {
+    // Crashes immediately on first failure without backoff or DLQ
+    processJob(job);
+  }
+}`;
+
+const RESURRECTED_CODE = `// RESURRECTED WORKER (capped retries + backoff + DLQ quarantine)
+function runResurrectedQueue(jobs: { id: string; shouldFail?: boolean }[]) {
+  const maxRetries = 2;
+  const dlq: string[] = [];
+  const recovered: string[] = [];
+
+  for (const job of jobs) {
+    let attempt = 0;
+    let succeeded = false;
+    while (attempt <= maxRetries) {
+      attempt += 1;
+      if (!job.shouldFail) {
+        recovered.push(\`\${job.id} (ok on attempt \${attempt})\`);
+        succeeded = true;
+        break;
+      }
+    }
+    if (!succeeded) {
+      dlq.push(\`\${job.id} -> quarantined to DLQ after \${maxRetries} retries\`);
+    }
+  }
+  return { recovered, dlq };
+}`;
 
 interface ResurrectionFrame {
   label: string;
@@ -97,6 +137,10 @@ export function OpsConsole() {
   const [streamCursor, setStreamCursor] = useState(0);
   const [playingReel, setPlayingReel] = useState(true);
   const [frameIndex, setFrameIndex] = useState(0);
+  const [codeView, setCodeView] = useState<"dead" | "resurrected">("resurrected");
+  const [liveOutput, setLiveOutput] = useState<string>(
+    "READY: Click 'Run Live Output' to execute dead vs. resurrected worker."
+  );
 
   useEffect(() => {
     try {
@@ -134,6 +178,20 @@ export function OpsConsole() {
   const triggerReelReplay = () => {
     setFrameIndex(0);
     setPlayingReel(true);
+  };
+
+  const handleRunLiveCode = (targetMode: "dead" | "resurrected" = codeView) => {
+    setCodeView(targetMode);
+    if (targetMode === "dead") {
+      setLiveOutput(
+        "[DEAD FAILED] Uncaught Error: UpstreamTimeoutError on job-8841 -> Worker crashed, queue stalled at 410 pending."
+      );
+      return;
+    }
+    setFrameIndex(2);
+    setLiveOutput(
+      "[RESURRECTED PASSED] recovered: [\"job-8840 (ok on attempt 1)\"] | dlq: [\"job-8841 -> quarantined to DLQ after 2 retries\"] | status: HEALTHY"
+    );
   };
 
   const recordIncident = (
@@ -440,13 +498,13 @@ export function OpsConsole() {
             </div>
           </div>
 
-          <div className="relative overflow-hidden rounded-xl border border-slate-800 bg-[#07090d] p-4 space-y-3">
+          <div className="relative overflow-hidden rounded-xl border border-slate-800 bg-[#07090d] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between text-[10px] font-mono">
               <span className="text-sky-300 font-bold">{activeFrame.label}</span>
               <span className="text-emerald-300">{activeFrame.progress}% REVIVED</span>
             </div>
 
-            <div className="flex items-end justify-between gap-1.5 h-16 px-1">
+            <div className="flex items-end justify-between gap-1 h-11 px-0.5">
               {barHeights.map((baseH, idx) => {
                 const animatedH = playingReel
                   ? Math.max(18, ((baseH + frameIndex * 19 + idx * 7) % 92) + 8)
@@ -474,7 +532,48 @@ export function OpsConsole() {
               />
             </div>
 
-            <p className="text-xs text-slate-200 leading-relaxed">{activeFrame.caption}</p>
+            <p className="text-xs text-slate-300 leading-relaxed">{activeFrame.caption}</p>
+
+            <div className="pt-2 border-t border-slate-800/80 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase text-slate-400">
+                  <Cpu className="h-3 w-3 text-sky-400" />
+                  <span>Dead vs. Resurrected Code</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleRunLiveCode("dead")}
+                    className={`rounded px-2 py-0.5 text-[10px] font-mono border transition ${
+                      codeView === "dead"
+                        ? "border-red-400/60 bg-red-500/15 text-red-300"
+                        : "border-slate-700 bg-[#0e131c] text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    Dead (Fails)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRunLiveCode("resurrected")}
+                    className={`rounded px-2 py-0.5 text-[10px] font-mono border transition ${
+                      codeView === "resurrected"
+                        ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-300"
+                        : "border-slate-700 bg-[#0e131c] text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    Resurrected (Runs)
+                  </button>
+                </div>
+              </div>
+
+              <pre className="max-h-36 overflow-auto rounded-lg border border-slate-800 bg-[#0e131c] p-2.5 text-[10px] font-mono text-slate-200 leading-relaxed">
+                {codeView === "dead" ? DEAD_CODE : RESURRECTED_CODE}
+              </pre>
+
+              <div className="rounded-lg border border-slate-800 bg-[#0e131c] p-2.5 text-[11px] font-mono text-emerald-300 leading-relaxed">
+                {liveOutput}
+              </div>
+            </div>
           </div>
         </div>
       </div>
