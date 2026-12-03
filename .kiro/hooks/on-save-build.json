@@ -1,0 +1,6 @@
+{
+  "name": "on-save-build",
+  "trigger": "onFileSave",
+  "command": "npm run build",
+  "enabled": true
+}
