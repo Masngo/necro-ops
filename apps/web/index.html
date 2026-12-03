@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NECRO-OPS // Legacy Code Resurrection & Parity Lab</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --surface: #131722;
+      --surface-2: #191f2e;
+      --border: #262e42;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #a855f7;
+      --accent-2: #22d3ee;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background:
+        radial-gradient(circle at 15% 0%, rgba(168, 85, 247, 0.14), transparent 40%),
+        radial-gradient(circle at 85% 10%, rgba(34, 211, 238, 0.10), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(19, 23, 34, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: rgba(168, 85, 247, 0.18);
+      color: #d8b4fe;
+      border: 1px solid rgba(168, 85, 247, 0.4);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0.03em;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--warn);
+      display: inline-block;
+    }
+    .dot.ok { background: var(--ok); }
+    .dot.err { background: var(--err); }
+
+    .api-input {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-family: var(--mono);
+      font-size: 12px;
+      width: 210px;
+    }
+
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #9333ea, #6366f1);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    button.primary:hover {
+      filter: brightness(1.08);
+    }
+
+    button.small {
+      padding: 5px 10px;
+      font-size: 11px;
+    }
+
+    .params {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .params label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .params input {
+      width: 78px;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 7px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    @media (max-width: 900px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #cbd5e1;
+    }
+
+    textarea, pre {
+      width: 100%;
+      margin: 0;
+      background: #090c12;
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+      overflow: auto;
+    }
+
+    textarea {
+      min-height: 220px;
+      resize: vertical;
+    }
+
+    pre {
+      min-height: 220px;
+      max-height: 360px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    .metric {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .metric .label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .metric .value {
+      font-size: 18px;
+      font-weight: 700;
+      font-family: var(--mono);
+      margin-top: 2px;
+    }
+
+    .rules-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .rules-list li {
+      margin-bottom: 6px;
+    }
+
+    .error-box {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      display: none;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(34, 211, 238, 0.14);
+      color: #67e8f9;
+      border: 1px solid rgba(34, 211, 238, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <h1>NECRO-OPS</h1>
+            <span class="brand-badge">Kiroween 2026 · Resurrection</span>
+          </div>
+          <div class="subtitle">Legacy Code Resurrection Engine & Property-Based Behavioral Parity Lab</div>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <span id="health-dot" class="dot"></span>
+        <span id="health-text">Checking engine...</span>
+        <input id="api-base" class="api-input" value="http://localhost:8000" title="FastAPI Base URL" />
+        <button class="small" onclick="checkHealth()">Ping</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <div class="btn-group">
+        <button class="primary" onclick="runResurrection()">⚡ Resurrect & Run PBT</button>
+        <button onclick="loadPerlSample()">Summon Sample Corpse (Perl Billing)</button>
+        <button onclick="loadCobolSample()">Load Legacy COBOL-Style Snippet</button>
+      </div>
+
+      <div class="params">
+        <label>Subtotal (¢) <input id="subtotal-cents" type="number" value="1999" /></label>
+        <label>Discount (%) <input id="discount-pct" type="number" step="0.5" value="15" /></label>
+        <label>Tax (%) <input id="tax-pct" type="number" step="0.5" value="8.25" /></label>
+        <label>PBT Cases <input id="pbt-cases" type="number" min="10" max="5000" value="250" /></label>
+      </div>
+    </div>
+
+    <div id="error-box" class="error-box"></div>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="card-header">
+          <h2>1. Legacy Source Input</h2>
+          <span id="fixture-tag" class="pill">perl-billing-v1</span>
+        </div>
+        <textarea id="legacy-code" spellcheck="false"></textarea>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>2. Resurrected Modern Code (Python)</h2>
+          <button class="small" onclick="copyModernCode()">Copy Code</button>
+        </div>
+        <pre id="modern-code"># Click "Resurrect & Run PBT" to synthesize modern Python code...</pre>
+      </section>
+    </div>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="card-header">
+          <h2>3. Extracted Business Rules</h2>
+          <span class="pill">Spec Parity</span>
+        </div>
+        <ul id="rules-list" class="rules-list">
+          <li>Run resurrection to inspect extracted pricing, discount clamping, and rounding rules.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>4. Property-Based Test (PBT) Report</h2>
+          <span class="pill">Counterexamples</span>
+        </div>
+        <div class="metrics">
+          <div class="metric">
+            <div class="label">Cases Tested</div>
+            <div id="m-cases" class="value">—</div>
+          </div>
+          <div class="metric">
+            <div class="label">Discrepancies</div>
+            <div id="m-diffs" class="value">—</div>
+          </div>
+          <div class="metric">
+            <div class="label">Sample Total (¢)</div>
+            <div id="m-total" class="value">—</div>
+          </div>
+        </div>
+        <pre id="pbt-report">{}</pre>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const PERL_SAMPLE = `#!/usr/bin/perl
+use strict;
+use warnings;
+
+# Legacy billing routine: computes total cents from subtotal_cents, discount_pct, tax_pct
+sub calc_invoice_total_cents {
+    my ($subtotal_cents, $discount_pct, $tax_pct) = @_;
+    return 0 if !defined $subtotal_cents || $subtotal_cents <= 0;
+
+    $discount_pct = 0 if !defined $discount_pct || $discount_pct < 0;
+    $discount_pct = 100 if $discount_pct > 100;
+    $tax_pct = 0 if !defined $tax_pct || $tax_pct < 0;
+
+    my $discounted = $subtotal_cents * (100 - $discount_pct) / 100.0;
+    my $taxed = $discounted * (100 + $tax_pct) / 100.0;
+
+    # Legacy truncation toward zero via int()
+    return int($taxed);
+}`;
+
+    const COBOL_SAMPLE = `* LEGACY-BILLING-04: INVOICE TOTAL IN CENTS
+* RULES: NON-POSITIVE SUBTOTAL -> 0; DISCOUNT CLAMPED [0, 100]; TAX >= 0
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. INVTOT.
+       PROCEDURE DIVISION USING SUBTOTAL-CENTS DISCOUNT-PCT TAX-PCT TOTAL-CENTS.
+           IF SUBTOTAL-CENTS <= 0
+               MOVE 0 TO TOTAL-CENTS
+               GOBACK
+           END-IF.
+           COMPUTE TOTAL-CENTS = SUBTOTAL-CENTS * (1 - DISCOUNT-PCT / 100) * (1 + TAX-PCT / 100).`;
+
+    function apiBase() {
+      return document.getElementById("api-base").value.trim().replace(/\/+$/, "");
+    }
+
+    function showError(msg) {
+      const box = document.getElementById("error-box");
+      if (!msg) {
+        box.style.display = "none";
+        box.textContent = "";
+      } else {
+        box.style.display = "block";
+        box.textContent = msg;
+      }
+    }
+
+    async function checkHealth() {
+      const dot = document.getElementById("health-dot");
+      const text = document.getElementById("health-text");
+      dot.className = "dot";
+      text.textContent = "Checking...";
+      try {
+        const res = await fetch(`${apiBase()}/health`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        dot.className = "dot ok";
+        text.textContent = `Engine online (${data.status || "ok"})`;
+      } catch (err) {
+        dot.className = "dot err";
+        text.textContent = "Engine offline";
+      }
+    }
+
+    function loadPerlSample() {
+      document.getElementById("legacy-code").value = PERL_SAMPLE;
+      document.getElementById("fixture-tag").textContent = "perl-billing-v1";
+      showError("");
+    }
+
+    function loadCobolSample() {
+      document.getElementById("legacy-code").value = COBOL_SAMPLE;
+      document.getElementById("fixture-tag").textContent = "cobol-invoice-04";
+      showError("");
+    }
+
+    function copyModernCode() {
+      const code = document.getElementById("modern-code").textContent;
+      navigator.clipboard?.writeText(code);
+    }
+
+    async function runResurrection() {
+      showError("");
+      const payload = {
+        legacy_code: document.getElementById("legacy-code").value,
+        subtotal_cents: Number(document.getElementById("subtotal-cents").value || 0),
+        discount_pct: Number(document.getElementById("discount-pct").value || 0),
+        tax_pct: Number(document.getElementById("tax-pct").value || 0),
+        pbt_cases: Number(document.getElementById("pbt-cases").value || 250),
+      };
+
+      try {
+        const res = await fetch(`${apiBase()}/resurrect`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`API error ${res.status}: ${errText}`);
+        }
+        const data = await res.json();
+
+        document.getElementById("modern-code").textContent =
+          data.modern_code || "# No modern_code returned";
+
+        const rulesEl = document.getElementById("rules-list");
+        const rules = Array.isArray(data.extracted_rules) ? data.extracted_rules : [];
+        rulesEl.innerHTML = rules.length
+          ? rules.map((r) => `<li>${escapeHtml(String(r))}</li>`).join("")
+          : "<li>No rules returned.</li>";
+
+        const report = data.pbt_report || {};
+        document.getElementById("m-cases").textContent = report.total_cases_tested ?? "—";
+        document.getElementById("m-diffs").textContent = report.rounding_discrepancies_found ?? "—";
+        document.getElementById("m-total").textContent =
+          data.sample_total_cents ?? report.sample_modern_total_cents ?? "—";
+        document.getElementById("pbt-report").textContent = JSON.stringify(report, null, 2);
+      } catch (err) {
+        showError(
+          `Could not reach ${apiBase()}/resurrect — make sure FastAPI is running on that port. (${err.message})`
+        );
+      }
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replaceAll("&", "&")
+        .replaceAll("<", "<")
+        .replaceAll(">", ">")
+        .replaceAll('"', """);
+    }
+
+    loadPerlSample();
+    checkHealth();
+  </script>
+</body>
+</html>
