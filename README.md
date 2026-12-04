@@ -16,3 +16,23 @@ cp .env.example .env.local
 npm install
 npm run build
 npm run dev
+
+## How It Uses Kiro
+
+Built with **Kiro** for the **Kiroween 2026** hackathon (*Resurrection* category):
+
+* **Specs (`.kiro/specs/`):** Structured feature specifications, incident triage behavior, and legacy-resurrection stages.
+* **Steering (`.kiro/steering/`):** Guided consistent Next.js App Router, TypeScript, Tailwind CSS, and Framer Motion conventions across the workbench.
+* **Hooks (`.kiro/hooks/`):** Automated repository/development workflow triggers and checks.
+
+### Pre-Existing Code & Disclosures
+Built as a new project for Kiroween 2026 using Next.js, TypeScript, Tailwind CSS, and Framer Motion, without pre-existing application code beyond standard framework/library packages and any disclosed starter/template files.
+
+## Links
+
+* **Live Demo:** https://necros-ops.vercel.app
+* **Repository:** https://github.com/Masngo/necro-ops
+
+## License
+
+See [LICENSE](LICENSE) for details.
